@@ -1,0 +1,22 @@
+{
+  "$schema": "../../project.schema.json",
+  "slug": "handrail",
+  "name": "handrail",
+  "does": "Lets agents use the same page you do.",
+  "repo": "https://github.com/ironystock/handrail",
+  "site": "https://handrail.vibehyper.media/",
+  "language": "JavaScript",
+  "license": "MIT",
+  "status": "Experimental",
+  "maintainers": ["ironystock"],
+  "lines": [
+    "<button hx-post=\"/publish\" hx-swap=\"outerHTML\"",
+    "        hx-handrail:confirm=\"Puts this page online for everyone.\">",
+    "  Publish",
+    "</button>"
+  ],
+  "copy": [
+    "<script src=\"/js/htmx.min.js\"></script>",
+    "<script src=\"/js/hx-handrail.min.js\"></script>"
+  ]
+}

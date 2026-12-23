@@ -1,0 +1,21 @@
+{
+  "$schema": "../../project.schema.json",
+  "slug": "hyperplot",
+  "name": "hyperplot",
+  "does": "Live charts your server draws.",
+  "repo": "https://github.com/ironystock/hyperplot",
+  "site": "https://hyperplot.vibehyper.media/",
+  "language": "Go",
+  "license": "MIT",
+  "status": "Pre-release",
+  "maintainers": ["ironystock"],
+  "lines": [
+    "<div hx-get=\"/charts/latency\" hx-trigger=\"every 2s, htmx:plot:resize\"",
+    "     hx-swap=\"innerMorph\" hx-plot:autosize></div>"
+  ],
+  "copy": [
+    "<link rel=\"stylesheet\" href=\"/css/hx-plot.css\">",
+    "<script src=\"/js/htmx.min.js\"></script>",
+    "<script src=\"/js/hx-plot.js\"></script>"
+  ]
+}

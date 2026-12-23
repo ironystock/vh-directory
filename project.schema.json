@@ -1,0 +1,95 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "A project on vibehyper.media",
+  "description": "The rules for projects/<slug>/project.json. Editors read this file, and so does check.mjs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["slug", "name", "does", "repo", "language", "license", "maintainers", "lines"],
+  "properties": {
+    "$schema": {
+      "description": "Lets your editor check the file as you type.",
+      "const": "../../project.schema.json"
+    },
+    "slug": {
+      "description": "The name of the folder.",
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "patternErrorMessage": "Use a-z, 0-9 and single hyphens between them."
+    },
+    "name": {
+      "description": "The project's name, as you write it.",
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9 ._+#-]*[A-Za-z0-9+#])?$",
+      "patternErrorMessage": "Use A-Z, a-z, 0-9, spaces and . _ + # - only."
+    },
+    "does": {
+      "description": "What it does, in one sentence.",
+      "type": "string",
+      "maxLength": 50,
+      "pattern": "^\\S.*[^\\s.]\\.$",
+      "patternErrorMessage": "Write one sentence that ends with a period."
+    },
+    "repo": {
+      "description": "The public repository, on GitHub, GitLab or Codeberg.",
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^https://((github\\.com|codeberg\\.org)(/[A-Za-z0-9_][A-Za-z0-9._-]*){2}|gitlab\\.com(/[A-Za-z0-9_][A-Za-z0-9._-]*){2,6})(?<!\\.[Gg][Ii][Tt])$",
+      "patternErrorMessage": "Use the repository's own address, such as https://github.com/you/your-project, on github.com, gitlab.com or codeberg.org, with nothing after it."
+    },
+    "site": {
+      "description": "The project's own site, if it has one.",
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^https://([a-z0-9-]+\\.)+[a-z]{2,}(/[A-Za-z0-9._~/?#=&%+-]*)?$",
+      "patternErrorMessage": "Use an https:// address with a plain domain name."
+    },
+    "language": {
+      "description": "The language most of it is written in.",
+      "type": "string",
+      "maxLength": 20,
+      "pattern": "^[A-Za-z][A-Za-z0-9 .+#/-]*$",
+      "patternErrorMessage": "Use the language's usual name, such as Go or C#."
+    },
+    "license": {
+      "description": "The license, as its SPDX identifier.",
+      "type": "string",
+      "maxLength": 60,
+      "pattern": "^[A-Za-z0-9.+-]+( (OR|AND|WITH) [A-Za-z0-9.+-]+)*$",
+      "patternErrorMessage": "Use the SPDX identifier, such as MIT or Apache-2.0."
+    },
+    "status": {
+      "description": "Leave it out if the project is neither.",
+      "type": "string",
+      "enum": ["Pre-release", "Experimental"]
+    },
+    "maintainers": {
+      "description": "The GitHub handles of the people who look after it.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 39,
+        "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+        "patternErrorMessage": "Use the GitHub handle, without the @."
+      }
+    },
+    "lines": {
+      "description": "A few lines of its own code, one entry for each line. This is what people see when there is no demo.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "type": "string", "maxLength": 80 }
+    },
+    "copy": {
+      "description": "The tags people copy to use it, one entry for each line, if it has any.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "type": "string", "maxLength": 240 }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+name: Add a project
+description: Put an open-source htmx 4 project on vibehyper.media.
+title: "Add: "
+body:
+  - type: input
+    id: link
+    attributes:
+      label: Link to the project
+      description: Its public repository.
+      placeholder: https://github.com/you/your-project
+    validations:
+      required: true
+  - type: input
+    id: does
+    attributes:
+      label: What it does
+      description: One sentence, 50 characters at most.
+      placeholder: Live charts your server draws.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything we should know
+      description: Its site, or something that could run on the page. This issue is public, so leave out anything private.

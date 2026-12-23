@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Send a pull request
+    url: https://github.com/ironystock/vh-directory#the-full-way
+    about: Add your project's folder yourself.
