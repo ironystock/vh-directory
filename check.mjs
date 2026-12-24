@@ -1,13 +1,16 @@
 // Checks every folder in projects/ and prints every problem it finds: node check.mjs
-// The rules for project.json are in project.schema.json, and the rules for files and icons are here.
+// The rules for project.json are in project.schema.json, those for icon.png in png.mjs, and the rest are here.
 //
 // What is in projects/ comes from strangers. This only reads it: nothing there is run, imported or
 // followed, and nothing from it is printed until show() or plain() has made it safe to print.
 import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { checkPng } from './png.mjs'
 
-const SIZES = new Map([['project.json', 8 * 1024], ['icon.svg', 16 * 1024]])   // the only files a folder may hold
-const TAKEN = new Set('404 add all api assets badge comic demo examples featured fragments htmx open repo waitlist'.split(' '))   // addresses the site uses itself
+const SIZES = new Map([['project.json', 8 * 1024], ['icon.svg', 16 * 1024], ['icon.png', 256 * 1024]])   // the only files a folder may hold
+const TAKEN = new Set(('404 add all api assets badge code comic demo examples favicon featured fragments htmx index open partials ' +
+  'repo robots sitemap styles waitlist').split(' '))   // addresses the site uses itself
+const NOT_ON_WINDOWS = /^(con|prn|aux|nul|com\d|lpt\d)$/                  // a folder of this name can't be checked out there
 const ODD = /[^\x20-\x7e\u00a1-\u00ac\u00ae-\u017f\u2018\u2019\u201c\u201d\u2026]/u   // anything but plain Latin text
 
 // A CI log acts on lines that start with :: and on ##[ anywhere, so neither gets there from a project.
@@ -128,25 +131,33 @@ function checkAttributes(name, source, say, end) {
 
 // ---- the folders
 
-/** The text of a file, or nothing if it can't be taken. It is measured before it is read, and a link is never followed. */
-function read(path, most, say) {
+/** The text of a file, or its bytes, or nothing if it can't be taken. It is measured before it is read, and a link is never followed. */
+function read(path, most, say, text = true) {
   const file = lstatSync(path)
   if (!file.isFile()) return say(`is ${file.isSymbolicLink() ? 'a link' : 'not a file'}. It must be a file of its own.`)
   if (file.size > most) return say(`is ${file.size} bytes. The most is ${most}.`)
-  try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(path)) } catch { say('is not UTF-8 text.') }
+  const bytes = readFileSync(path)
+  if (!text) return bytes
+  try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) } catch { say('is not UTF-8 text.') }
 }
 
 function checkFolder(root, slug, say, taken) {
   const folder = `${root}/${slug}`, stat = lstatSync(folder), rule = RULES.properties.slug
   if (!stat.isDirectory()) return say('', `is ${stat.isSymbolicLink() ? 'a link' : 'a file'}. projects/ holds one folder for each project, and nothing else.`)
   if (slug.length > rule.maxLength || !new RegExp(rule.pattern, 'u').test(slug)) say('', `is not a name a folder can have. ${rule.patternErrorMessage} The most is ${rule.maxLength} characters.`)
-  if (TAKEN.has(slug)) say('', `has a name the site uses itself. Your project would be at vibehyper.media/${slug}/, so choose another.`)
+  if (TAKEN.has(slug) || slug.startsWith('concept-')) say('', `has a name the site uses itself. Your project would be at vibehyper.media/${slug}/, so choose another.`)
+  if (NOT_ON_WINDOWS.test(slug)) say('', 'has a name that Windows keeps for itself. Choose another.')
   const files = readdirSync(folder)
-  for (const f of files) if (!SIZES.has(f)) say(`/${f}`, `does not belong here. A folder holds ${[...SIZES.keys()].join(' and ')}.`)
+  for (const f of files) if (!SIZES.has(f)) say(`/${f}`, `does not belong here. A folder holds project.json and an icon, icon.svg or icon.png.`)
   if (files.includes('icon.svg')) {
     const text = read(`${folder}/icon.svg`, SIZES.get('icon.svg'), m => say('/icon.svg', m))
     if (text !== undefined) checkIcon(text, m => say('/icon.svg', m))
   }
+  if (files.includes('icon.png')) {
+    const bytes = read(`${folder}/icon.png`, SIZES.get('icon.png'), m => say('/icon.png', m), false)
+    if (bytes) checkPng(bytes, m => say('/icon.png', m))
+  }
+  if (files.includes('icon.svg') && files.includes('icon.png')) say('', 'has two icons. Keep icon.svg or icon.png.')
   if (!files.includes('project.json')) return say('', 'has no project.json.')
   const text = read(`${folder}/project.json`, SIZES.get('project.json'), m => say('/project.json', m))
   const data = text === undefined ? undefined : checkManifest(text, slug, m => say('/project.json', m))

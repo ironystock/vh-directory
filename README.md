@@ -13,7 +13,7 @@ The projects on [vibehyper.media](https://vibehyper.media/), a home for open-sou
 Send a pull request that adds one folder, `projects/<slug>/`. Start from a copy of [projects/hyperplot](projects/hyperplot). A folder holds:
 
 - `project.json`: what the site shows. The fields are below.
-- `icon.svg`, if your project has an icon: square, made of shapes, colors and gradients, 16 KB at most.
+- its icon, if it has one: `icon.png`, 512 by 512 pixels and 256 KB at most, or `icon.svg`, square, made of shapes, colors and gradients, 16 KB at most.
 
 Run `node check.mjs` before you send it. It needs Node 22 and nothing else, and it lists every problem it finds.
 

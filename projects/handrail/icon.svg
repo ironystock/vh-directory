@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-<!-- handrail favicon: the pointer under its rail, re-cut on the 16 px grid. -->
-<rect width="16" height="16" rx="3.5" fill="#020c04"/>
-<rect x=".5" y=".5" width="15" height="15" rx="3" fill="none" stroke="#557343"/>
-<path d="M3 5H10" stroke="#ade74e" stroke-width="2" stroke-linecap="round"/>
-<path d="M5 7V14.5L7 12.5L8.5 15.5L10 14.8L8.5 11.8H11Z" fill="#ade74e"/>
-<circle cx="13" cy="5" r="2" fill="#f9b64f"/>
-</svg>
