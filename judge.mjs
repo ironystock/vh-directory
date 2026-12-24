@@ -8,16 +8,18 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { facts, plain } from './facts.mjs'
+import { through } from './gate.mjs'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), ORIGIN = 'https://github.com/ironystock/vh-directory.git'
-const JUDGES = ['judge.mjs', 'check.mjs', 'png.mjs', 'facts.mjs', 'project.schema.json']
+const JUDGES = ['judge.mjs', 'check.mjs', 'png.mjs', 'facts.mjs', 'gate.mjs', 'project.schema.json']
 const MOST = 256 * 1024                                                     // no file here is larger; check.mjs has the limit for each
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/, FILES = ['project.json', 'icon.svg', 'icon.png']
 const name = p => { const s = plain(p); return s.length > 160 ? `${s.slice(0, 160)}... (cut)` : s }
 
 let repo = HERE                                                             // where git looks: here, or in a repository made for one pull request
 // Every call has an end: 30 seconds, and 16 MB of answer. Nothing missing is fetched on the side.
-const spawn = (args, more) => spawnSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: repo, encoding: 'utf8', timeout: 30000, maxBuffer: 16 << 20, env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' }, ...more })
+const env = { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' }
+const spawn = (args, more) => spawnSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: repo, encoding: 'utf8', timeout: 30000, maxBuffer: 16 << 20, env, ...more })
 function git(args, more) {
   const r = spawn(args, more)
   if (r.status !== 0) throw new Error(`git ${args.find(a => /^[a-z]/.test(a) && !a.includes('='))}: ${r.error?.code ?? String(r.stderr).trim()}`)
@@ -40,7 +42,7 @@ function changes(before, after, say) {
   if (!isFolder(was) || !isFolder(is)) return say('projects is not a folder any more.')
   const lists = [folder(was.id), folder(is.id)], slugs = differ(...lists)
   if (!slugs.length) return other.length || say('It changes nothing.')
-  if (slugs.length > 1) return say(`It changes ${slugs.length} projects: ${name(slugs.slice(0, 9).join(', '))}. One at a time.`)
+  if (slugs.length > 1) return say(`It changes ${slugs.length} projects: ${name(slugs.slice(0, 9).join(', '))}. One at a time. If one of them is on main already, bring main into the branch.`)
   const [slug] = slugs, [old, now] = lists.map(l => l.get(slug))
   if (!SLUG.test(slug)) return say(`projects/${name(slug)} is not a name a folder can have. Use a-z, 0-9 and single hyphens between them.`)
   if (!now) return say(`projects/${slug} is deleted. We take a project out ourselves.`)
@@ -95,7 +97,7 @@ async function main([a, b]) {
       const mine = JUDGES.map(f => git(['hash-object', '--', f]).trim())
       repo = join(work, 'git')
       mkdirSync(repo); git(['init', '--quiet', '--bare']); git(['remote', 'add', 'origin', ORIGIN])
-      git(['-c', 'fetch.fsckObjects=true', 'fetch', '--quiet', '--no-tags', `--filter=blob:limit=${MOST + 1}`, 'origin', '+refs/heads/main:refs/heads/main', `+refs/pull/${number}/head:refs/heads/theirs`], { timeout: 60000 })
+      await through(['-c', 'fetch.fsckObjects=true', 'fetch', '--quiet', '--no-tags', `--filter=blob:limit=${MOST + 1}`, 'origin', '+refs/heads/main:refs/heads/main', `+refs/pull/${number}/head:refs/heads/theirs`], { cwd: repo, env, host: 'github.com', most: 50 << 20, ms: 60000 })
       ;[a, b] = ['main', 'theirs']
       // The judge has to be main's own, or it is the pull request's word again.
       if (JUDGES.some((f, i) => spawn(['rev-parse', `main:${f}`]).stdout.trim() !== mine[i])) return stop('The checks here are not the ones on main. Switch to main and pull.')
@@ -110,11 +112,14 @@ async function main([a, b]) {
     console.log(`projects/${slug}/ is well-formed, and nothing else changes.`)
     if (!number) return
     const open = t => { const r = spawn(['cat-file', 'blob', `${t}:projects/${slug}/project.json`]); return r.status === 0 ? JSON.parse(r.stdout) : null }
-    const { says, elsewhere } = await facts({ now: open(tree), before: open(base), number, changed })
+    const { says, elsewhere, unknown } = await facts({ now: open(tree), before: open(base), number, changed })
     console.log('\nTo look at:')
     for (const f of says) console.log(`- ${plain(f)}`)
     if (elsewhere) { console.log('\nIt asks to go into another branch than main. Don\'t merge it.'); return process.exitCode = 1 }
+    if (unknown) return stop('\nGitHub didn\'t answer about the pull request itself. Judge it again later.')
     console.log(`\nIf it belongs here:\n  gh pr merge ${number} --repo ironystock/vh-directory --squash --match-head-commit ${head} --subject "projects/${slug} (#${number})" --body "Judged at ${head}"`)
-  } catch (e) { stop(`It could not be judged: ${plain(e.message)}`) } finally { rmSync(work, { recursive: true, force: true, maxRetries: 5 }) }
+  } catch (e) { stop(`It could not be judged: ${plain(e.message)}`) } finally {
+    try { rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) } catch { console.log(`Left behind, and safe to delete: ${work}`) }
+  }
 }
 await main(process.argv.slice(2))

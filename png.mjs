@@ -9,6 +9,7 @@ const DEPTHS = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6
 // What may stand in it, and how long each may be. Text, dates, camera data, color profiles and animation may not.
 const LENGTHS = { IHDR: n => n === 13, PLTE: n => n > 0 && n <= 768 && n % 3 === 0, tRNS: n => n > 0 && n <= 256, IDAT: () => true, IEND: n => n === 0,
   sRGB: n => n === 1, gAMA: n => n === 4, cHRM: n => n === 32, pHYs: n => n === 9, sBIT: n => n > 0 && n <= 4, bKGD: n => n > 0 && n <= 6 }
+const SRGB = Buffer.from([31270, 32900, 64000, 33000, 30000, 60000, 15000, 6000].flatMap(n => [0, n >> 16, n >> 8 & 255, n & 255]))   // the usual ones
 const STRIP = 'Save it again without metadata, for example with: oxipng --strip all icon.png'
 
 /** bytes: the file. say: takes each problem. */
@@ -27,6 +28,8 @@ export function checkPng(bytes, say) {
     if (type === 'IHDR') head = bytes.subarray(at + 8, end)
     if (type === 'PLTE') palette = long
     if (type === 'gAMA' && bytes.readUInt32BE(at + 8) !== 45455) return say(`has a gamma of its own. ${STRIP}`)   // it would look different from one viewer to the next
+    if (type === 'cHRM' && !bytes.subarray(at + 8, end).equals(SRGB)) return say(`has colors of its own. ${STRIP}`)
+    if (type === 'tRNS' && !(bytes[25] === 3 ? long <= palette / 3 : long === { 0: 2, 2: 6 }[bytes[25]])) return say('is damaged: its tRNS part is wrong.')
     if (data.length && type !== 'IDAT' && type !== 'IEND') return say('is damaged: its parts are out of order.')
     if (type === 'IDAT') data.push(bytes.subarray(at + 8, end))
     seen.push(type); at = end + 4

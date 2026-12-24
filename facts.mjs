@@ -49,7 +49,7 @@ export async function facts({ now, before, changed, number }) {
     if (a !== b && k !== '$schema') says.push(`${k}: ${before ? `${a ?? '(none)'} becomes ` : ''}${b ?? '(none)'}`)
   }
   if (repo.made) says.push(`Its repository is from ${repo.made}.`)
-  return { says: [...says, ...repo.says], elsewhere: !!pull.base && pull.base.ref !== 'main' }
+  return { says: [...says, ...repo.says], unknown: !sender, elsewhere: !!pull.base && pull.base.ref !== 'main' }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

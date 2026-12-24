@@ -12,7 +12,7 @@ const HERE = fileURLToPath(new URL('.', import.meta.url))
 const top = mkdtempSync(resolve(HERE, execFileSync('git', ['rev-parse', '--git-dir'], { cwd: HERE, encoding: 'utf8' }).trim(), 'test-'))
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')))
 const git = (args, input) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'core.autocrlf=false', '-c', 'core.protectNTFS=false', ...args], { cwd: top, env, input, encoding: 'utf8' }).trim()
-const TOOLS = ['judge.mjs', 'check.mjs', 'png.mjs', 'facts.mjs', 'project.schema.json']
+const TOOLS = ['judge.mjs', 'check.mjs', 'png.mjs', 'facts.mjs', 'gate.mjs', 'project.schema.json']
 const text = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 const project = more => JSON.stringify({ ...JSON.parse(text('projects/hyperplot/project.json')), slug: 'one', name: 'one', repo: 'https://github.com/a/one', ...more })
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 0h9v9z"/></svg>'
@@ -81,6 +81,7 @@ stops('a script in an icon', { ...NEW, 'projects/one/icon.svg': SVG.replace('<pa
 stops('two icons', { ...icon(png()), 'projects/one/icon.svg': SVG }, /two icons/)
 
 stops('a script that a comment hides', { ...NEW, 'projects/one/icon.svg': SVG.replace('<path', '<!--><script>x</script>--><path') }, /can't be read/)
+stops('a comment no drawing may have', { ...NEW, 'projects/one/icon.svg': SVG.replace('<path', '<!-- a -- b --><path') }, /can't be read/)
 stops('tags in a title', { ...NEW, 'projects/one/icon.svg': SVG.replace('<path', '<title><title><!--</title><img src=x>--></title></title><path') }, /inside <title>|can't be read/)
 
 // Trees that no working folder could show.
@@ -114,5 +115,6 @@ for (const [what, bytes, why] of [
   ['an animated PNG', png({ extra: [chunk('acTL', Buffer.alloc(8))] }), /acTL/], ['something after the end', png({ tail: 'PK' }), /2 bytes after its end/],
   ['something behind the picture', png({ behind: 'secret' }), /behind its picture/], ['a picture that unpacks to more', png({ raw: Buffer.alloc(9e6) }), /can't be unpacked|not the size/],
   ['a palette where none belongs', png({ extra: [chunk('PLTE', Buffer.alloc(9))] }), /palette is wrong/], ['a gamma of its own', png({ extra: [chunk('gAMA', Buffer.alloc(4))] }), /gamma/],
+  ['colors of its own', png({ extra: [chunk('cHRM', Buffer.alloc(32))] }), /colors of its own/], ['words for transparency', png({ extra: [chunk('tRNS', Buffer.from('hello'))] }), /tRNS part is wrong/],
   ['a damaged PNG', broken, /damaged/], ['a cut PNG', png().subarray(0, 50), /damaged|cut short/], ['an SVG by another name', Buffer.from(SVG), /not a PNG/], ['an empty file', Buffer.alloc(0), /not a PNG/],
 ]) stops(what, icon(bytes), why)
