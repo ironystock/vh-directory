@@ -15,7 +15,7 @@ const STRIP = 'Save it again without metadata, for example with: oxipng --strip 
 export function checkPng(bytes, say) {
   if (!bytes.subarray(0, 8).equals(MAGIC)) return say('is not a PNG.')
   const data = [], seen = []
-  let at = 8, head
+  let at = 8, head, palette = 0
   while (seen.at(-1) !== 'IEND') {
     if (at + 12 > bytes.length) return say('is cut short.')
     const long = bytes.readUInt32BE(at), type = bytes.toString('latin1', at + 4, at + 8), end = at + 8 + long
@@ -25,6 +25,9 @@ export function checkPng(bytes, say) {
     if (!seen.length !== (type === 'IHDR')) return say('is damaged: its parts are out of order.')
     if (type === 'IDAT' ? seen.includes('IDAT') && seen.at(-1) !== 'IDAT' : seen.includes(type)) return say(`is damaged: its ${type} part comes twice.`)
     if (type === 'IHDR') head = bytes.subarray(at + 8, end)
+    if (type === 'PLTE') palette = long
+    if (type === 'gAMA' && bytes.readUInt32BE(at + 8) !== 45455) return say(`has a gamma of its own. ${STRIP}`)   // it would look different from one viewer to the next
+    if (data.length && type !== 'IDAT' && type !== 'IEND') return say('is damaged: its parts are out of order.')
     if (type === 'IDAT') data.push(bytes.subarray(at + 8, end))
     seen.push(type); at = end + 4
   }
@@ -34,7 +37,7 @@ export function checkPng(bytes, say) {
   if (wide !== SIDE || high !== SIDE) return say(`is ${wide} by ${high}. It must be ${SIDE} by ${SIDE}.`)
   if (!DEPTHS[color]?.includes(depth) || packing || filter || interlaced > 1) return say('is damaged: its header is wrong.')
   if (interlaced) return say('is interlaced. Save it without that.')
-  if (color === 3 && !seen.includes('PLTE')) return say('is damaged: it has no palette.')
+  if ((color === 3) !== seen.includes('PLTE') || (color === 3 && palette > 3 << depth)) return say('is damaged: its palette is wrong.')
   const row = 1 + Math.ceil(SIDE * CHANNELS[color] * depth / 8), whole = row * SIDE, packed = Buffer.concat(data)
   let out
   try { out = inflateSync(packed, { maxOutputLength: whole + 1, info: true }) } catch { return say('is damaged: its picture can\'t be unpacked.') }

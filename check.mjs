@@ -81,9 +81,10 @@ const ATTRIBUTES = new Set(('xmlns viewBox width height id x y x1 y1 x2 y2 cx cy
 const VALUE = /^[\w\s#.,()%+-]*$/
 const POINTS_INSIDE = /^url\(#[\w-]+\)$/
 const XMLNS = 'http://www.w3.org/2000/svg'
-const PROLOG = /^<\?xml version="1\.0"(?: encoding="utf-8")?(?: standalone="(?:yes|no)")?\?>/i
+const PROLOG = /^<\?xml version=["']1\.0["'](?: encoding=["']utf-8["'])?(?: standalone=["'](?:yes|no)["'])?\s*\?>/i
+// A comment or a title with a tag in it means one thing in an SVG and another in a web page, so neither may have one.
 // One comment, one tag (1 closing slash, 2 name, 3 attributes, 4 own closing slash) or one run of text (5).
-const TOKEN = /<!--(?:(?!--)[^])*-->|<(\/?)([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>|([^<]+)/y
+const TOKEN = /<!--[^<>]*-->|<(\/?)([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>|([^<]+)/y
 
 function checkIcon(text, say) {
   const odd = text.replace(/\r?\n|\t/g, ' ').match(ODD)
@@ -94,13 +95,14 @@ function checkIcon(text, say) {
   while (at < text.length) {
     TOKEN.lastIndex = at
     const m = TOKEN.exec(text)
-    if (!m) return say(`${here()} can't be read: ${show(text.slice(at, at + 40))}. No DOCTYPE, CDATA or processing instructions, and every tag complete.`)
+    if (!m) return say(`${here()} can't be read: ${show(text.slice(at, at + 40))}. No DOCTYPE, CDATA, tags in comments or processing instructions, and every tag complete.`)
     const [all, closes, name, attributes, empty, words] = m
     if (words?.trim() && !['title', 'desc'].includes(open.at(-1))) say(`${here()} has loose text: ${show(words.trim())}. Draw letters as paths.`)
     if (words?.includes('&')) say(`${here()} has an & in it. Write the character itself.`)
     if (closes) {
       if (attributes || empty || open.pop() !== name) return say(`${here()} closes <${plain(name)}>, which is not the tag that is open.`)
     } else if (name) {
+      if (['title', 'desc'].includes(open.at(-1))) return say(`${here()} has <${plain(name)}> inside <${open.at(-1)}>. Only words go there.`)
       if (!open.length && roots++) return say(`${here()} starts a second drawing. An icon is one <svg>.`)
       if (!open.length !== (name === 'svg')) say(`${here()} has <${plain(name)}> where it can't be. An icon is one <svg> with the shapes inside it.`)
       if (!ELEMENTS.has(name)) say(`${here()} has <${plain(name)}>, which we don't take. ${end}`)
@@ -119,6 +121,7 @@ function checkAttributes(name, source, say, end) {
     const value = quoted.slice(1, -1), it = `${plain(key)} on <${plain(name)}>`
     if (has.has(key)) say(`has ${it} twice.`)
     has.set(key, value)
+    if (key === 'xmlns:xlink' && value === 'http://www.w3.org/1999/xlink') continue   // drawing programs write it, used or not
     if (!ATTRIBUTES.has(key)) say(`has ${it}, which we don't take. ${end}`)
     else if (key === 'xmlns') { if (value !== XMLNS) say(`has ${it} set to ${show(value)}. It must be ${show(XMLNS)}.`) }
     else if (!VALUE.test(value) || (/url\s*\(/i.test(value) && !POINTS_INSIDE.test(value))) say(`has ${it} set to ${show(value)}. Use numbers, colors, or url(#id) for something in the same file.`)
