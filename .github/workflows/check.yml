@@ -1,7 +1,8 @@
 name: Check
 
-# Pull requests come from strangers. This runs their copy of check.mjs with a read-only token and no secrets.
-# Keep it on pull_request: never pull_request_target or workflow_run.
+# A quick answer for whoever sends a pull request, and nothing more: GitHub runs the pull request's own copy of this file, so a
+# green tick proves nothing. What counts is `node judge.mjs <number>`, run from main before a merge.
+# It has a read-only token and no secrets. Keep it on pull_request: never pull_request_target or workflow_run.
 on:
   pull_request:
   push:
@@ -17,5 +18,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - run: node check.mjs
+      # What is checked out is the merge: its first parent is main, its second the pull request. Main's judge judges.
+      - name: Judge the pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'ironystock'
+        run: |
+          head=$(git rev-parse HEAD^2)
+          git checkout --quiet HEAD^1
+          node judge.mjs HEAD "$head"
+      # Ours may change anything, so here it is the result that is checked.
+      - name: Check every project, and the checks
+        if: github.event_name == 'push' || github.event.pull_request.user.login == 'ironystock'
+        run: |
+          node check.mjs
+          node --test
